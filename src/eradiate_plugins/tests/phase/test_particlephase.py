@@ -1,10 +1,10 @@
 import time
 
-import pytest
-from pytest import fixture
 import drjit as dr
 import mitsuba as mi
 import numpy as np
+import pytest
+from pytest import fixture
 
 #################################
 # Helper construction functions #
@@ -399,7 +399,8 @@ def mock_phase(
                 * np.interp(grid, entry_nodes, phase_mueller_np[s : s + l, c])
             )
 
-    fmt = lambda v: ",".join(repr(float(x)) for x in v)
+    def fmt(v):
+        return ",".join(repr(float(x)) for x in v)
 
     return mi.load_dict(
         {
@@ -445,7 +446,7 @@ def check_phase_consistency(
 ):
     """Check sample/eval self-consistency and agreement with the mock_phase reference"""
 
-    wo, weight, pdf_sample, val, pdf_eval = eval_and_sample(rng, phase, mei)
+    wo, _weight, pdf_sample, val, pdf_eval = eval_and_sample(rng, phase, mei)
 
     assert np.isclose(float(dr.slice(pdf_sample, 0)), float(dr.slice(pdf_eval, 0)))
 
@@ -772,7 +773,7 @@ def _sample_cos_theta_scalar(phase, ctx, meis, n_samples, u_all, phi_all, s1_all
         for k in range(n_samples):
             s1 = float(s1_all[q, k])
             s2 = mi.Point2f(float(u_all[q, k]), float(phi_all[q, k]))
-            wo, weight, pdf = phase.sample(ctx, mei, s1, s2)
+            wo, _weight, _pdf = phase.sample(ctx, mei, s1, s2)
             arr[q, k] = float(dr.slice(-dr.dot(wo, mei.wi), 0))
     return arr
 
@@ -781,7 +782,7 @@ def _sample_cos_theta_llvm(
     phase, ctx, mei_batched, n_query, n_samples, u_all, phi_all, s1_all
 ):
     """Sample cos_theta in batched calls (LLVM variant)"""
-    wo, weight, pdf = phase.sample(
+    wo, _weight, _pdf = phase.sample(
         ctx,
         mei_batched,
         mi.Float(s1_all.reshape(-1)),
@@ -880,7 +881,7 @@ def test_grid_sizes(variant_scalar_mono_polarized, n_r, n_v, np_rng):
     ctx = mi.PhaseFunctionContext(None)
 
     phase, *_ = build_phase_function(grid, rv_volumes)
-    val, pdf = phase.eval_pdf(ctx, mei, mi.Vector3f([0, 0, -1]))
+    _val, pdf = phase.eval_pdf(ctx, mei, mi.Vector3f([0, 0, -1]))
     pdf = float(dr.slice(pdf, 0))
     assert np.isfinite(pdf)
     assert pdf > 0.0
@@ -979,7 +980,7 @@ def test_chi2(variants_vec_backends_once_rgb, np_rng):
     n_r, n_v = 2, 2
     r_bounds, v_bounds = (4.0, 25.0), (0.1, 0.2)
 
-    nodes, grid_start, grid_len, phase_mueller = make_phase_grid(
+    nodes, grid_start, _grid_len, phase_mueller = make_phase_grid(
         np_rng,
         n_r=n_r,
         n_v=n_v,
