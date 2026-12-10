@@ -37,25 +37,27 @@ def make_phase_grid(
     phase_mueller = np.empty((total_pts, 6))
 
     for i in range(n_entries):
-        s, l = int(grid_start[i]), int(grid_len[i])
-        cos_vals = np.sort(rng.uniform(-1.0, 1.0, l))
+        s, n = int(grid_start[i]), int(grid_len[i])
+        cos_vals = np.sort(rng.uniform(-1.0, 1.0, n))
         cos_vals[0], cos_vals[-1] = -1.0, 1.0
         cos_vals = cos_vals.astype(np.float32)
-        for k in range(1, l):
+        for k in range(1, n):
             if cos_vals[k] <= cos_vals[k - 1]:
                 cos_vals[k] = np.nextafter(cos_vals[k - 1], np.float32(1.0))
-        nodes[s : s + l] = cos_vals
+        nodes[s : s + n] = cos_vals
 
         g = rng.uniform(-0.9, 0.9)
         g2 = g * g
         denom = (1.0 + g2 - 2.0 * g * cos_vals) ** 1.5
         m11 = (1.0 - g2) / denom / (4.0 * np.pi)
-        phase_mueller[s : s + l, 0] = m11
-        phase_mueller[s : s + l, 1] = m11 * 0.1
-        phase_mueller[s : s + l, 2] = m11 * 0.9
-        phase_mueller[s : s + l, 3] = m11 * 0.8
-        phase_mueller[s : s + l, 4] = m11 * 0.05
-        phase_mueller[s : s + l, 5] = m11 * 0.8
+        # Columns follow the libRadtran order (M11, M12, M33, M34, M22, M44);
+        # ratios are distinct so that a misplaced component is detected
+        phase_mueller[s : s + n, 0] = m11
+        phase_mueller[s : s + n, 1] = m11 * 0.1
+        phase_mueller[s : s + n, 2] = m11 * 0.9
+        phase_mueller[s : s + n, 3] = m11 * 0.05
+        phase_mueller[s : s + n, 4] = m11 * 0.8
+        phase_mueller[s : s + n, 5] = m11 * 0.7
 
     grid_start_sentinel = np.append(grid_start, total_pts).astype(np.uint32)
 
@@ -327,9 +329,9 @@ def bilinear_corners(
 def entry_cdf(grid_start_np, grid_len_np, nodes_np, phase_mueller_np, e):
     """Calculate the CDF of a single entry"""
 
-    s, l = int(grid_start_np[e]), int(grid_len_np[e])
-    entry_nodes = nodes_np[s : s + l]
-    m11 = phase_mueller_np[s : s + l, 0]
+    s, n = int(grid_start_np[e]), int(grid_len_np[e])
+    entry_nodes = nodes_np[s : s + n]
+    m11 = phase_mueller_np[s : s + n, 0]
     increments = 0.5 * (m11[:-1] + m11[1:]) * np.diff(entry_nodes)
     cdf = np.concatenate(([0.0], np.cumsum(increments)))
     total = cdf[-1]
@@ -346,8 +348,8 @@ def union_grid(idx, w, grid_start_np, grid_len_np, nodes_np, lo_bound, hi_bound)
         if wgt == 0.0:
             continue
         e = int(e)
-        s, l = int(grid_start_np[e]), int(grid_len_np[e])
-        entry_nodes = nodes_np[s : s + l]
+        s, n = int(grid_start_np[e]), int(grid_len_np[e])
+        entry_nodes = nodes_np[s : s + n]
         mask = (entry_nodes >= lo_bound) & (entry_nodes <= hi_bound)
         merged.extend(entry_nodes[mask].tolist())
     return np.unique(np.array(merged))
@@ -388,15 +390,15 @@ def mock_phase(
         if wgt == 0.0:
             continue
         e = int(e)
-        s, l = int(grid_start_np[e]), int(grid_len_np[e])
-        entry_nodes = nodes_np[s : s + l]
+        s, n = int(grid_start_np[e]), int(grid_len_np[e])
+        entry_nodes = nodes_np[s : s + n]
         _, total = entry_cdf(grid_start_np, grid_len_np, nodes_np, phase_mueller_np, e)
         norm = 1.0 / total if total > 0 else 0.0
         for c in range(6):
             columns[c] += (
                 wgt
                 * norm
-                * np.interp(grid, entry_nodes, phase_mueller_np[s : s + l, c])
+                * np.interp(grid, entry_nodes, phase_mueller_np[s : s + n, c])
             )
 
     def fmt(v):
@@ -408,9 +410,9 @@ def mock_phase(
             "nodes": fmt(grid),
             "m11": fmt(columns[0]),
             "m12": fmt(columns[1]),
-            "m22": fmt(columns[2]),
-            "m33": fmt(columns[3]),
-            "m34": fmt(columns[4]),
+            "m33": fmt(columns[2]),
+            "m34": fmt(columns[3]),
+            "m22": fmt(columns[4]),
             "m44": fmt(columns[5]),
         }
     )
@@ -494,11 +496,11 @@ def reference_eval_envelope(
 
     values = np.zeros(len(query_nodes))
     for e in range(n_entries):
-        s, l = int(grid_start_np[e]), int(grid_len_np[e])
-        entry_nodes = nodes_np[s : s + l]
+        s, n = int(grid_start_np[e]), int(grid_len_np[e])
+        entry_nodes = nodes_np[s : s + n]
         _, total = entry_cdf(grid_start_np, grid_len_np, nodes_np, phase_mueller_np, e)
         norm = 1.0 / total if total > 0 else 0.0
-        m11 = np.interp(query_nodes, entry_nodes, phase_mueller_np[s : s + l, 0])
+        m11 = np.interp(query_nodes, entry_nodes, phase_mueller_np[s : s + n, 0])
         values = np.maximum(values, m11 * norm / (2.0 * np.pi))
     return values
 

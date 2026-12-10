@@ -56,6 +56,11 @@ strive to document breaking API changes in the release notes below.
   positive intersection (PR [51](https://github.com/eradiate/mitsuba3/pull/51)).
 - **Extremum spherical**: correct fillmax evaluation position
   (PR [51](https://github.com/eradiate/mitsuba3/pull/51))
+- **Particle phase**: ⚠️ `particlephase`'s `phase_mueller` now follows the
+  Prt data format specification phase matrix component order,
+  (M11, M12, M33, M34, M22, M44)
+  (PR [63](https://github.com/eradiate/mitsuba3/pull/63)). Tables in the
+  previous order must be reordered.
 
 ### Improvements
 

@@ -51,8 +51,9 @@ Particle phase function (:monosp:`particlephase`)
 
  * - phase_mueller
    - |tensor|
-   - Sparsely indexed 6-components-per-node Mueller matrix table. Shape
-     :math:`(N, 6)`.
+   - Sparsely indexed 6-components-per-node phase matrix table. Shape
+     :math:`(N, 6)`. Component order follows the Prt data format specification:
+     :math:`(M_{11}, M_{12}, M_{33}, M_{34}, M_{22}, M_{44})`.
    - |exposed|, |differentiable|, |discontinuous|
 
  * - sigma_s_weight
@@ -507,7 +508,7 @@ private:
             Mask nan_mask = dr::isnan(r_eff) || dr::isnan(v_eff);
             // Here we assess if the sampled r_eff or v_eff is defined.
             // If it isn't, this typically means the volume which possess
-            // this phase has a non null extinction where the phase is 
+            // this phase has a non null extinction where the phase is
             // not defined, or is incorrectly sampled there. This is the
             // sign of a severe problem in the scene construction or this
             // plugin's parameters.
@@ -612,11 +613,12 @@ private:
                 Vector6f mi  = dr::fmadd(t4[c], v1 - v0, v0);
                 m11_4[c]     = mi[0];
                 Float scale  = norms[c] * dr::InvTwoPi<ScalarFloat> * w[c];
+                // mi holds (M11, M12, M33, M34, M22, M44)
                 phase_val += MuellerMatrix<Float>(
-                    mi[0]*scale,  mi[1]*scale, 0.f,            0.f,
-                    mi[1]*scale,  mi[2]*scale, 0.f,            0.f,
-                    0.f,            0.f,           mi[3]*scale,  mi[4]*scale,
-                    0.f,            0.f,          -mi[4]*scale,  mi[5]*scale);
+                    mi[0]*scale,  mi[1]*scale,  0.f,           0.f,
+                    mi[1]*scale,  mi[4]*scale,  0.f,           0.f,
+                    0.f,          0.f,          mi[2]*scale,   mi[3]*scale,
+                    0.f,          0.f,         -mi[3]*scale,   mi[5]*scale);
             }
             pdf = dr::dot(w * norms, m11_4) * dr::InvTwoPi<ScalarFloat>;
 
@@ -691,10 +693,10 @@ public:
     }
 
     void traverse(TraversalCallback *cb) override {
-        cb->put("r_eff_volume",  m_r_eff_volume.get(), ParamFlags::Differentiable);
-        cb->put("v_eff_volume",  m_v_eff_volume.get(), ParamFlags::Differentiable);
-        cb->put("r_eff_grid",    m_r_eff_grid,         ParamFlags::NonDifferentiable);
-        cb->put("v_eff_grid",    m_v_eff_grid,         ParamFlags::NonDifferentiable);
+        cb->put("r_eff_volume",    m_r_eff_volume.get(), ParamFlags::Differentiable);
+        cb->put("v_eff_volume",    m_v_eff_volume.get(), ParamFlags::Differentiable);
+        cb->put("r_eff_grid",      m_r_eff_grid,         ParamFlags::NonDifferentiable);
+        cb->put("v_eff_grid",      m_v_eff_grid,         ParamFlags::NonDifferentiable);
         cb->put("nodes",           m_nodes,              ParamFlags::NonDifferentiable);
         cb->put("phase_mueller",   m_mueller,            ParamFlags::Differentiable | ParamFlags::Discontinuous);
         cb->put("grid_start",      m_grid_start,         ParamFlags::NonDifferentiable);
