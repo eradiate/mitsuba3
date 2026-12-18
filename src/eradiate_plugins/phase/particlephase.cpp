@@ -585,7 +585,8 @@ private:
                   const Vector3f &wo,
                   const BlendWeight &bw,
                   Mask active) const {
-        Float cos_t     = -dr::dot(wo, mei.wi);
+        // Rounding can push the cosine out of the domain of the distribution
+        Float cos_t     = dr::clip(-dr::dot(wo, mei.wi), -1.f, 1.f);
         const FloatStorage &nodes = m_nodes.array();
         auto [starts, lens] = entry_range(bw.idx, active);
         Vector4u lo4;
@@ -624,7 +625,7 @@ private:
 
             Vector3f wo_hat = ctx.mode == TransportMode::Radiance ? wo : mei.wi,
                      wi_hat = ctx.mode == TransportMode::Radiance ? mei.wi : wo;
-            Vector3f x_hat      = dr::cross(-wo_hat, wi_hat),
+            Vector3f x_hat      = scattering_plane_normal(Vector3f(-wo_hat), wi_hat),
                      p_axis_in  = dr::normalize(dr::cross(x_hat, -wo_hat)),
                      p_axis_out = dr::normalize(dr::cross(x_hat,  wi_hat));
             phase_val = mueller::rotate_mueller_basis(

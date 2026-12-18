@@ -2,6 +2,7 @@
 #include <mitsuba/core/distr_1d.h>
 #include <mitsuba/core/properties.h>
 #include <mitsuba/core/warp.h>
+#include <mitsuba/render/eradiate/phase_utils.h>
 #include <mitsuba/render/phase.h>
 
 NAMESPACE_BEGIN(mitsuba)
@@ -344,7 +345,8 @@ public:
         // (with cos θ = 1 corresponding to forward scattering).
         // This parameterization differs from the convention used internally by
         // Mitsuba and is the reason for the minus sign below.
-        Float cos_theta = -dot(wo, mei.wi);
+        // Rounding can push the cosine out of the domain of the distribution
+        Float cos_theta = dr::clip(-dot(wo, mei.wi), -1.f, 1.f);
 
         Spectrum phase_val(0.f);
 
@@ -374,7 +376,7 @@ public:
 
             /* The Stokes reference frame vector of this matrix lies in the
                 scattering plane spanned by wi and wo. */
-            Vector3f x_hat      = dr::cross(-wo_hat, wi_hat),
+            Vector3f x_hat      = scattering_plane_normal(Vector3f(-wo_hat), wi_hat),
                      p_axis_in  = dr::normalize(dr::cross(x_hat, -wo_hat)),
                      p_axis_out = dr::normalize(dr::cross(x_hat, wi_hat));
 

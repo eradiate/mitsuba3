@@ -123,7 +123,10 @@ public:
         // (with cos θ = 1 corresponding to forward scattering).
         // This parameterization differs from the convention used internally by
         // Mitsuba and is the reason for the minus sign below.
-        Float cos_theta = -dot(wo, mi.wi);
+        // #ERADIATE_CHANGE_BEGIN: Lidar support
+        // Rounding can push the cosine out of the domain of the distribution
+        Float cos_theta = dr::clip(-dot(wo, mi.wi), -1.f, 1.f);
+        // #ERADIATE_CHANGE_END
         Float pdf = m_distr.eval_pdf_normalized(cos_theta, active) * dr::InvTwoPi<ScalarFloat>;
         return { pdf, pdf };
     }

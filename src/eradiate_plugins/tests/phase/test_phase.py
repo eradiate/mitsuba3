@@ -447,3 +447,59 @@ def test_ddis_phase_function_repeat(variant_scalar_mono_double):
     params.update()
     _assert_ddis_table(params, prefix, phases)
     assert f"{prefix}.inner.ddis_phase_function.nodes" not in params
+
+
+@pytest.mark.parametrize(
+    "plugin", ["tabphase", "tabphase_irregular", "tabphase_polarized", "rayleigh"]
+)
+@pytest.mark.parametrize("sign", [1, -1], ids=["backward", "forward"])
+def test_exact_directions(plugin, sign):
+    """
+    Phase functions are well-defined in the exact forward and backward directions,
+    whatever the orientation. Linear polarization is preserved by all phase
+    functions tested here.
+    """
+    mi.set_variant("scalar_mono_polarized_double")
+    ones, zeros = ", ".join(["1"] * 11), ", ".join(["0"] * 11)
+    nodes = ", ".join(map(str, np.linspace(-1, 1, 11)))
+    phase = mi.load_dict(
+        {
+            "tabphase": {"type": "tabphase", "values": ones},
+            "tabphase_irregular": {
+                "type": "tabphase_irregular",
+                "nodes": nodes,
+                "values": ones,
+            },
+            # Scattering matrix such that m33 = -m22 at 180° and m33 = m22 at 0°
+            "tabphase_polarized": {
+                "type": "tabphase_polarized",
+                "nodes": nodes,
+                "m11": ones,
+                "m12": zeros,
+                "m22": ones,
+                "m33": ", ".join(map(str, np.linspace(-1, 1, 11))),
+                "m34": zeros,
+                "m44": ", ".join(map(str, np.linspace(-1, 1, 11))),
+            },
+            "rayleigh": {"type": "rayleigh_polarized"},
+        }[plugin]
+    )
+    ctx = mi.PhaseFunctionContext(None)
+    rng = np.random.default_rng(0)
+    directions = rng.normal(size=(500, 3))
+    directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+
+    for d in directions:
+        mei = mi.MediumInteraction3f()
+        mei.wi = mi.ScalarVector3f(d)
+        mei.sh_frame = mi.Frame3f(mei.wi)
+        value, pdf = phase.eval_pdf(ctx, mei, mi.ScalarVector3f(sign * d))
+        assert pdf > 0
+
+        if "polarized" in plugin or plugin == "rayleigh":
+            matrix = np.array(value).squeeze()
+            matrix = matrix / matrix[0, 0]
+            np.testing.assert_allclose(
+                np.linalg.norm(matrix[1:3, 1:3], ord=2), 1.0, atol=1e-6
+            )
+            assert np.linalg.svd(matrix[1:3, 1:3])[1].min() > 1 - 1e-6

@@ -1,11 +1,28 @@
 #pragma once
 
 #include <mitsuba/core/fwd.h>
+#include <mitsuba/core/vector.h>
 #include <drjit/array.h>
 #include <algorithm>
 #include <vector>
 
 NAMESPACE_BEGIN(mitsuba)
+
+/**
+ * \brief Vector orthogonal to the scattering plane (not normalized), given the
+ * directions of propagation of incoming and outgoing light.
+ *
+ * The plane is undefined in the exact forward and backward directions. The
+ * scattering matrix is then the same for all planes, so any of them is returned.
+ */
+template <typename Vector3>
+Vector3 scattering_plane_normal(const Vector3 &in, const Vector3 &out) {
+    using Float = dr::value_t<Vector3>;
+    Vector3 result = dr::cross(in, out);
+    dr::masked(result, dr::squared_norm(result) < dr::Epsilon<Float>) =
+        coordinate_system(out).first;
+    return result;
+}
 
 /**
 * Merge multiple node buffers into one. Remove duplicates.

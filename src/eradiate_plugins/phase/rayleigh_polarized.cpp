@@ -1,6 +1,7 @@
 #include <mitsuba/core/distr_1d.h>
 #include <mitsuba/core/properties.h>
 #include <mitsuba/core/warp.h>
+#include <mitsuba/render/eradiate/phase_utils.h>
 #include <mitsuba/render/mueller.h>
 #include <mitsuba/render/phase.h>
 #include <mitsuba/render/volume.h>
@@ -103,7 +104,7 @@ public:
 
             /* The Stokes reference frame vector of this matrix lies in the
                scattering plane spanned by wi and wo. */
-            Vector3f x_hat      = dr::normalize(dr::cross(-wo_hat, wi_hat)),
+            Vector3f x_hat      = dr::normalize(scattering_plane_normal(Vector3f(-wo_hat), wi_hat)),
                      p_axis_in  = dr::normalize(dr::cross(x_hat, -wo_hat)),
                      p_axis_out = dr::normalize(dr::cross(x_hat, wi_hat));
 
