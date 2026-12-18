@@ -1,4 +1,5 @@
 #include <mitsuba/core/progress.h>
+#include <mitsuba/render/eradiate/beams.h>
 #include <mitsuba/render/eradiate/eovolpath.h>
 #include <mitsuba/render/film.h>
 #include <mitsuba/render/imageblock.h>
@@ -32,9 +33,8 @@ LiDAR integrator (:monosp:`lidar`)
 This integrator computes the range-resolved signal recorded by a LiDAR. Light
 paths are traced in reverse: the sensor, usually a
 :ref:`laserbeam <sensor-laserbeam>`, is the *laser*; the only emitter of the
-scene, usually a :ref:`spot <emitter-spot>`, is the *receiver*. Its cutoff angle
-is the half field of view and its intensity is the aperture area. By
-reciprocity, emitter sampling is then the local estimate of the light collected
+scene, usually a :ref:`lidarreceiver <emitter-lidarreceiver>`, is the
+*receiver*. By reciprocity, emitter sampling is then the local estimate of the light collected
 by the receiver, and all variance reduction methods of
 :ref:`eovolpath <integrator-eovolpath>` apply.
 
@@ -48,6 +48,10 @@ made of ``2 * n`` consecutive rows: ``n`` rows for single scattering, then ``n``
 rows for multiple scattering, where ``n`` is 4 (I, Q, U, V) when ``use_stokes``
 is set and 1 otherwise. Each batch is an estimate of the signal; the sample
 count is split evenly across batches.
+
+The sensor and the receiver can define several pulses with their ``to_worlds``
+parameter. Each pulse then has its own group of batches, in order. All pulses
+and batches are processed in parallel, and the sample count is that of a pulse.
 
 Stokes vectors are relative to the up (+Y) axis of the sensor.
 
@@ -85,13 +89,18 @@ public:
             ScalarVector2u size = film->crop_size();
             ScalarPoint2i offset = film->crop_offset();
             uint32_t n_stokes = m_use_stokes ? 4 : 1,
-                     n_rows   = 2 * n_stokes,
-                     n_batches = size.y() / n_rows;
+                     n_rows   = 2 * n_stokes;
             ScalarFloat gate_open = sensor->shutter_open(),
                         gate_time = sensor->shutter_open_time();
 
-            if (size.y() % n_rows != 0)
-                Throw("The film height must be a multiple of %u.", n_rows);
+            const LidarBeams<Float> *beams = find_lidar_beams<Float>(sensor);
+            uint32_t n_pulses = beams ? (uint32_t) beams->size() : 1;
+            if (size.y() % (n_pulses * n_rows) != 0)
+                Throw("The film height must be a multiple of %u.",
+                      n_pulses * n_rows);
+            // Batches per pulse, then in total
+            uint32_t n_batches = size.y() / (n_pulses * n_rows),
+                     n_tasks   = n_batches * n_pulses;
             if (!(gate_time > 0.f))
                 Throw("The shutter interval must not be empty.");
             if (!film->rfilter()->is_box_filter())
@@ -101,6 +110,11 @@ public:
                           EmitterFlags::DeltaPosition))
                 Throw("This integrator requires a single emitter (the "
                       "receiver), with a point-like position.");
+            const LidarBeams<Float> *receivers =
+                find_lidar_beams<Float>(scene->emitters()[0].get());
+            if ((receivers ? receivers->size() : 1) != n_pulses)
+                Throw("The laser and the receiver must have the same number of "
+                      "pulses.");
 
             Sampler *root_sampler = sensor->sampler();
             if (spp == 0)
@@ -112,25 +126,29 @@ public:
                 sampler->set_sample_count(batch_spp);
                 batch_spp = sampler->sample_count();
             }
-            root_sampler->set_sample_count(batch_spp * n_batches);
 
             film->prepare({});
             m_render_timer.reset();
 
             std::mutex mutex;
-            uint32_t batches_done = 0;
+            uint32_t tasks_done = 0;
             ref<ProgressReporter> progress;
             Logger *logger = mitsuba::logger();
             if (logger && Info >= logger->log_level())
                 progress = new ProgressReporter("Rendering");
 
             // Avoid overlaps in RNG seeding when a seed is manually specified
-            seed *= n_batches;
+            seed *= n_tasks;
 
             dr::parallel_for(
-                dr::blocked_range<uint32_t>(0, n_batches, 1),
+                dr::blocked_range<uint32_t>(0, n_tasks, 1),
                 [&](const dr::blocked_range<uint32_t> &range) {
                     for (uint32_t b = range.begin(); b != range.end(); ++b) {
+                        uint32_t pulse = b / n_batches;
+                        Vector3f up = beams
+                            ? beams->beam((Float) pulse).y
+                            : sensor->world_transform() * Vector3f(0.f, 1.f, 0.f);
+
                         ref<Sampler> sampler = root_sampler->fork();
                         sampler->set_sample_count(batch_spp);
                         sampler->seed(seed + b);
@@ -146,7 +164,8 @@ public:
                         uint32_t count = 0;
                         for (; count < batch_spp && !should_stop(); ++count) {
                             sample_pulse(scene, sensor, sampler, block,
-                                         gate_open, gate_time, n_stokes);
+                                         (Float) pulse, up, gate_open, gate_time,
+                                         n_stokes);
                             sampler->advance();
                         }
 
@@ -156,8 +175,8 @@ public:
 
                         if (progress) {
                             std::lock_guard<std::mutex> lock(mutex);
-                            progress->update(++batches_done /
-                                             (float) n_batches);
+                            progress->update(++tasks_done /
+                                             (float) n_tasks);
                         }
                     }
                 });
@@ -183,7 +202,8 @@ public:
 private:
     /// Trace one path from the laser and splat its contributions.
     void sample_pulse(const Scene *scene, const Sensor *sensor,
-                      Sampler *sampler, ImageBlock *block,
+                      Sampler *sampler, ImageBlock *block, Float time,
+                      const Vector3f &up,
                       ScalarFloat gate_open, ScalarFloat gate_time,
                       uint32_t n_stokes) const {
         Float wavelength_sample = 0.f;
@@ -194,11 +214,10 @@ private:
             aperture_sample = sampler->next_2d();
 
         auto [ray, ray_weight_] = sensor->sample_ray(
-            0.f, wavelength_sample, Point2f(.5f), aperture_sample);
+            time, wavelength_sample, Point2f(.5f), aperture_sample);
         const Spectrum &ray_weight = ray_weight_;
         const Wavelength &wavelengths = ray.wavelengths;
 
-        Vector3f up = sensor->world_transform() * Vector3f(0.f, 1.f, 0.f);
         ScalarFloat inv_gate = block->size().x() / gate_time;
 
         auto record = [&](Spectrum & /* result */, const Spectrum &value,

@@ -1,5 +1,6 @@
 #include <mitsuba/core/properties.h>
 #include <mitsuba/core/transform.h>
+#include <mitsuba/render/eradiate/beams.h>
 #include <mitsuba/render/mueller.h>
 #include <mitsuba/render/sensor.h>
 
@@ -17,7 +18,15 @@ Laser beam (:monosp:`laserbeam`)
  * - to_world
    - |transform|
    - Laser-to-world transformation. The beam axis is +Z and the polarization
-     reference ("up") axis is +Y in local coordinates. (Default: identity)
+     reference ("up") axis is +Y in local coordinates. It is limited to
+     rotations and translations. (Default: identity)
+
+ * - to_worlds
+   - |tensor|
+   - Transformations of all pulses of a scan, as an array of shape
+     :math:`(N, 4, 4)`. Replaces ``to_world``. The time of sampled rays selects
+     the pulse.
+   - |exposed|
 
  * - divergence
    - |float|
@@ -41,11 +50,11 @@ Mueller matrix of an analyzer matching the laser, rather than a source term.
 
 MI_VARIANT class LaserBeam final : public Sensor<Float, Spectrum> {
 public:
-    MI_IMPORT_BASE(Sensor, m_film, m_to_world, m_needs_sample_2,
-                   m_needs_sample_3, sample_wavelengths)
+    MI_IMPORT_BASE(Sensor, m_film, m_needs_sample_2, m_needs_sample_3,
+                   sample_wavelengths)
     MI_IMPORT_TYPES()
 
-    LaserBeam(const Properties &props) : Base(props) {
+    LaserBeam(const Properties &props) : Base(props), m_beams(props) {
         ScalarFloat divergence = props.get<ScalarFloat>("divergence", 0.f);
         if (!(divergence >= 0.f && divergence < 90.f))
             Throw("'divergence' must be in [0, 90[ degrees.");
@@ -58,6 +67,16 @@ public:
 
         m_needs_sample_2 = false;
         m_needs_sample_3 = m_tan_divergence > 0.f;
+    }
+
+    void traverse(TraversalCallback *cb) override {
+        Base::traverse(cb);
+        cb->put("to_worlds", m_beams.matrices, ParamFlags::NonDifferentiable);
+    }
+
+    void parameters_changed(const std::vector<std::string> &keys = {}) override {
+        Base::parameters_changed(keys);
+        m_beams.validate();
     }
 
     std::pair<Ray3f, Spectrum> sample_ray(Float time, Float wavelength_sample,
@@ -78,18 +97,22 @@ public:
             local_d = dr::normalize(Vector3f(r * c, r * s, 1.f));
         }
 
+        LidarBeam<Float> beam = m_beams.beam(time, active);
+
         Ray3f ray;
         ray.time        = time;
         ray.wavelengths = wavelengths;
-        ray.o           = m_to_world.value() * Point3f(0.f);
-        ray.d           = dr::normalize(m_to_world.value() * local_d);
+        ray.o           = beam.o;
+        ray.d           = dr::normalize(
+            dr::fmadd(beam.z, local_d.z(),
+                      dr::fmadd(beam.y, local_d.y(), beam.x * local_d.x())));
 
         if constexpr (is_polarized_v<Spectrum>) {
             /* Emitted Stokes vector, rotated to the basis Mitsuba uses for light
                reaching the sensor along -ray.d. Reversing the propagation
                direction flips the sign of U. */
-            Vector3f up    = m_to_world.value() * Vector3f(0.f, 1.f, 0.f),
-                     basis = dr::normalize(up - ray.d * dr::dot(up, ray.d));
+            Vector3f basis =
+                dr::normalize(beam.y - ray.d * dr::dot(beam.y, ray.d));
             auto R = mueller::rotate_stokes_basis(
                 ray.d, basis, mueller::stokes_basis(Vector3f(-ray.d)));
 
@@ -115,7 +138,7 @@ public:
     std::string to_string() const override {
         std::ostringstream oss;
         oss << "LaserBeam[" << std::endl
-            << "  to_world = " << string::indent(m_to_world) << "," << std::endl
+            << "  beams = " << m_beams.size() << "," << std::endl
             << "  divergence = "
             << dr::rad_to_deg(dr::atan(m_tan_divergence)) << "," << std::endl
             << "  polarization = " << m_polarization << "," << std::endl
@@ -127,6 +150,7 @@ public:
     MI_DECLARE_CLASS(LaserBeam)
 
 private:
+    LidarBeams<Float> m_beams;
     ScalarFloat m_tan_divergence;
     ScalarVector3f m_polarization;
 };

@@ -325,6 +325,104 @@ def test_reproducible(double_precision):
     assert not np.array_equal(a, c)
 
 
+def scan_scene(beams, **kwargs):
+    """Like lidar_scene(), with one pulse per item of ``beams`` (look_at arguments)."""
+    kdict = lidar_scene(
+        {"slab": slab(1.0, {"type": "isotropic"}), "g": ground()}, **kwargs
+    )
+    to_worlds = mi.TensorXf(np.array([np.array(look_at(*b).matrix) for b in beams]))
+    del kdict["sensor"]["to_world"]
+    kdict["sensor"]["to_worlds"] = to_worlds
+    kdict["sensor"]["film"]["height"] *= len(beams)
+    kdict["receiver"] = {
+        "type": "lidarreceiver",
+        "to_worlds": to_worlds,
+        "fov": kdict["receiver"]["cutoff_angle"],
+    }
+    return kdict
+
+
+BEAMS = [
+    ((0, 0, 10), (0, 0, 0), (0, 1, 0)),
+    ((3, 1, 9), (0, 0.5, 0), (1, 0, 0)),
+    ((-2, 4, 12), (1, 1, 0), (0, 1, 1)),
+]
+
+
+def test_receiver(double_precision):
+    """The receiver is equivalent to a spot with a sharp cutoff."""
+    kwargs = {"divergence": 3.0, "fov": 2.0, "batches": 4}
+    origin, target, up = BEAMS[1]
+    spot = lidar_scene(
+        {"slab": slab(1.0, {"type": "isotropic"}), "g": ground()},
+        origin=origin,
+        target=target,
+        up=up,
+        **kwargs,
+    )
+    expected, _ = render(spot, spp=4000)
+    result, _ = render(scan_scene([BEAMS[1]], **kwargs), spp=4000)
+    assert expected.sum() > 0.0
+    np.testing.assert_allclose(result, expected, rtol=1e-5)
+
+
+@pytest.mark.parametrize("sampler", ["independent", "multijitter"])
+def test_scan(double_precision, sampler):
+    """Firing pulses together or separately yields the same results."""
+    kwargs = {
+        "divergence": 3.0,
+        "fov": 5.0,
+        "batches": 4,
+        "stokes": "polarized" in mi.variant(),
+        "polarization": (1, 0, 0),
+    }
+
+    def run(beams, seed):
+        kdict = scan_scene(beams, **kwargs)
+        kdict["sensor"]["sampler"] = {"type": sampler}
+        return np.array(mi.render(mi.load_dict(kdict), spp=1024, seed=seed))
+
+    scan = run(BEAMS, seed=2).reshape((len(BEAMS), -1, 100))
+    for i, beam in enumerate(BEAMS):
+        single = run([beam], seed=2 * len(BEAMS) + i)[..., 0]
+        assert single.sum() > 0.0
+        np.testing.assert_array_equal(scan[i], single)
+
+
+def test_scan_update(double_precision):
+    """Pulses can be replaced without reloading the scene."""
+    kwargs = {"batches": 4, "fov": 5.0}
+    scene = mi.load_dict(scan_scene(BEAMS[:2], **kwargs))
+    params = mi.traverse(scene)
+    other = scan_scene(BEAMS[1:], **kwargs)
+    for name in ["sensor", "receiver"]:
+        params[f"{name}.to_worlds"] = other["sensor"]["to_worlds"]
+    params.update()
+    np.testing.assert_array_equal(
+        np.array(mi.render(scene, spp=400)),
+        np.array(mi.render(mi.load_dict(other), spp=400)),
+    )
+
+
+def test_invalid_scan(double_precision):
+    kdict = scan_scene(BEAMS)
+    identity = np.eye(4)[np.newaxis]
+    for plugin in ["sensor", "receiver"]:
+        for value in [np.eye(4), 2.0 * identity, np.nan * identity, identity[:0]]:
+            with pytest.raises(RuntimeError, match="to_worlds|rotation"):
+                mi.load_dict({**kdict[plugin], "to_worlds": mi.TensorXf(value)})
+        with pytest.raises(RuntimeError, match="exclusive"):
+            mi.load_dict({**kdict[plugin], "to_world": mi.ScalarTransform4f()})
+
+    kdict["receiver"]["to_worlds"] = mi.TensorXf(identity)
+    with pytest.raises(RuntimeError, match="same number"):
+        render(kdict, spp=4)
+    kdict = scan_scene(BEAMS)
+    kdict["sensor"]["film"]["height"] -= 2
+    with pytest.raises(RuntimeError, match="multiple"):
+        render(kdict, spp=4)
+
+
 # ------------------------------------------------------------------------------
 #                                 Polarization
 # ------------------------------------------------------------------------------
