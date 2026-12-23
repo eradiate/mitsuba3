@@ -90,6 +90,7 @@ rst_prolog = r"""
 .. |volume| replace:: :paramtype:`volume`
 .. |tensor| replace:: :paramtype:`tensor`
 .. |accumulator| replace:: :paramtype:`accumulator`
+.. |sampler| replace:: :paramtype:`sampler`
 
 .. |drjit| replace:: :monosp:`drjit`
 .. |numpy| replace:: :monosp:`numpy`
