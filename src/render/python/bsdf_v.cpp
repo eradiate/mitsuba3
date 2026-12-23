@@ -174,6 +174,9 @@ template <typename Ptr, typename Cls> void bind_bsdf_generic(Cls &cls) {
             },
             "name"_a, "si"_a, "active"_a = true, D(BSDF, eval_attribute_3))
         .def("flags", [](Ptr bsdf) { return bsdf->flags(); }, D(BSDF, flags))
+// #ERADIATE_CHANGE_BEGIN: LPE
+        .def("tag", [](Ptr ptr) { return ptr->tag(); }, D(BSDF, tag))
+// #ERADIATE_CHANGE_END
         .def("needs_differentials",
              [](Ptr bsdf) { return bsdf->needs_differentials(); },
              D(BSDF, needs_differentials));
@@ -188,6 +191,9 @@ MI_PY_EXPORT(BSDF) {
         .def(nb::init<const Properties&>(), "props"_a)
         .def("flags", nb::overload_cast<size_t, Mask>(&BSDF::flags, nb::const_),
             "index"_a, "active"_a = true, D(BSDF, flags, 2))
+// #ERADIATE_CHANGE_BEGIN: LPE
+        .def("set_tag", &BSDF::set_tag, "tag"_a, D(BSDF, set_tag))
+// #ERADIATE_CHANGE_END
         .def_method(BSDF, component_count, "active"_a = true)
         .def_field(PyBSDF, m_flags, D(BSDF, m_flags))
         .def_field(PyBSDF, m_components, D(BSDF, m_components))

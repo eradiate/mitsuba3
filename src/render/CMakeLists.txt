@@ -105,7 +105,9 @@ add_library(mitsuba-render OBJECT
 
   ${ER_SRC}/extremum.cpp    ${ER_INC}/extremum.h
                             ${ER_INC}/extremum_segment.h
-                            
+  ${ER_SRC}/lpe.cpp         ${ER_INC}/lpe.h
+                            ${ER_INC}/path_matcher.h
+
   ${LIBRENDER_EXTRA_SRC}
 )
 
