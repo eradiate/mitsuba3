@@ -6,6 +6,7 @@
 #include <mitsuba/render/scene.h>
 #include <mitsuba/render/integrator.h>
 // #ERADIATE_CHANGE_BEGIN: DDIS && LPE && Accumulator
+#include <mitsuba/render/eradiate/accumulator.h>
 #include "eradiate/scene_tags.inl"
 #include <set>
 // #ERADIATE_CHANGE_END
@@ -89,6 +90,10 @@ MI_VARIANT Scene<Float, Spectrum>::Scene(const Properties &props)
             if (m_integrator)
                 Throw("Only one integrator can be specified per scene.");
             m_integrator = integrator;
+// #ERADIATE_CHANGE_BEGIN: Accumulator
+        } else if (Accumulator *accumulator = dynamic_cast<Accumulator *>(v.get())) {
+            m_accumulators.push_back(accumulator);
+// #ERADIATE_CHANGE_END
         }
     }
 
@@ -106,6 +111,9 @@ MI_VARIANT Scene<Float, Spectrum>::Scene(const Properties &props)
 
 // #ERADIATE_CHANGE_BEGIN: LPE && Accumulators
     m_tag_names = resolve_scene_tags(this, props.get<std::string_view>("tags", ""));
+
+    for (Accumulator *accumulator : m_accumulators)
+        accumulator->set_scene(this);
 // #ERADIATE_CHANGE_END
 
     // Mark backend-specific properties as queried
@@ -217,6 +225,9 @@ MI_VARIANT Scene<Float, Spectrum>::~Scene() {
     m_shapes.clear();
     m_shapegroups.clear();
     m_sensors.clear();
+// #ERADIATE_CHANGE_BEGIN: Accumulator
+    m_accumulators.clear();
+// #ERADIATE_CHANGE_END
     m_children.clear();
     m_integrator = nullptr;
     m_environment = nullptr;

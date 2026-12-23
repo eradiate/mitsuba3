@@ -531,6 +531,110 @@ static const char *__doc_mi_float4_y = R"doc()doc";
 
 static const char *__doc_mi_float4_z = R"doc()doc";
 
+static const char *__doc_mitsuba_Accumulator =
+R"doc(Abstract base class for accumulators.
+
+An accumulator records a quantity along the light paths into its
+tensor. The integrator calls accumulate once per path segment; develop
+returns the result normalised by the number of paths.
+
+Accumulators are called on scalar pointers only (no vcall).)doc";
+
+static const char *__doc_mitsuba_Accumulator_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_3 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_4 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_5 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_6 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_7 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_8 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_9 = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_10 = R"doc()doc";
+
+static const char *__doc_mitsuba_AccumulatorFlags = R"doc(Accumulator properties.)doc";
+
+static const char *__doc_mitsuba_AccumulatorFlags_Empty = R"doc()doc";
+
+static const char *__doc_mitsuba_AccumulatorFlags_Event =
+R"doc(Records the event ending a segment (filter state after the event).
+Exclusive to ``Segment``.)doc";
+
+static const char *__doc_mitsuba_AccumulatorFlags_Segment =
+R"doc(Records the segment (filter state before its end event). Exclusive to
+``Event``.)doc";
+
+static const char *__doc_mitsuba_Accumulator_Accumulator = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_accumulate =
+R"doc(Record one path event if ``min_depth <= ev.depth < max_depth``.
+
+Parameter ``ev``:
+    The path segment and its end event.
+
+Parameter ``weight``:
+    Weight of the NEE connection to a sensor, 1 when the event is not
+    connected to a sensor.
+
+Parameter ``active``:
+    Lanes to accumulate.)doc";
+
+static const char *__doc_mitsuba_Accumulator_accumulate_impl =
+R"doc(Record one path event, called by accumulate on the lanes in the depth
+range.)doc";
+
+static const char *__doc_mitsuba_Accumulator_add_paths = R"doc(Called by the integrator with the number of paths it traced.)doc";
+
+static const char *__doc_mitsuba_Accumulator_class_name = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_clear = R"doc(Reset the accumulated data and the path count to zero.)doc";
+
+static const char *__doc_mitsuba_Accumulator_develop =
+R"doc(Return the accumulated data divided by the number of paths (zeros if
+no path was traced).)doc";
+
+static const char *__doc_mitsuba_Accumulator_flags = R"doc(AccumulatorFlags of this accumulator.)doc";
+
+static const char *__doc_mitsuba_Accumulator_init_data = R"doc(Allocate zero-initialised storage of the given shape.)doc";
+
+static const char *__doc_mitsuba_Accumulator_lpe = R"doc(Light path expression of what this accumulator records.)doc";
+
+static const char *__doc_mitsuba_Accumulator_m_data = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_m_flags = R"doc(AccumulatorFlags, ``Event`` unless set by the plugin.)doc";
+
+static const char *__doc_mitsuba_Accumulator_m_lpe = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_m_max_depth = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_m_min_depth = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_m_n_paths =
+R"doc(Number of paths traced, set by the integrator. One render traces
+``spp`` paths, which is a ``uint32_t``.)doc";
+
+static const char *__doc_mitsuba_Accumulator_max_depth = R"doc(Depth recorded up to (excluded), 2^32 - 1 if infinite.)doc";
+
+static const char *__doc_mitsuba_Accumulator_min_depth = R"doc(Smallest depth recorded.)doc";
+
+static const char *__doc_mitsuba_Accumulator_n_paths = R"doc(Number of paths accumulated since the last clear.)doc";
+
+static const char *__doc_mitsuba_Accumulator_put = R"doc(Thread-safe ``m_data[idx] += value``.)doc";
+
+static const char *__doc_mitsuba_Accumulator_set_scene = R"doc(Called by the scene when it is loaded.)doc";
+
+static const char *__doc_mitsuba_Accumulator_traverse = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_type = R"doc()doc";
+
+static const char *__doc_mitsuba_Accumulator_variant_name = R"doc()doc";
+
 static const char *__doc_mitsuba_AdjointIntegrator = R"doc()doc";
 
 static const char *__doc_mitsuba_AdjointIntegrator_2 =
@@ -6782,6 +6886,8 @@ loaded object matches the expected interface.
 Note: This enum is forward-declared at the beginning of the file to
 allow its usage in macros that appear before the full definition.)doc";
 
+static const char *__doc_mitsuba_ObjectType_Accumulator = R"doc(Records quantities along light paths (see paccumulator))doc";
+
 static const char *__doc_mitsuba_ObjectType_BSDF = R"doc(A bidirectional reflectance distribution function)doc";
 
 static const char *__doc_mitsuba_ObjectType_Emitter = R"doc(Emits radiance, subclasses Emitter)doc";
@@ -7158,6 +7264,51 @@ discontinuities)doc";
 static const char *__doc_mitsuba_ParamFlags_NonDifferentiable = R"doc(Tracking gradients w.r.t. this parameter is not allowed)doc";
 
 static const char *__doc_mitsuba_ParamFlags_ReadOnly = R"doc(This parameter is read-only)doc";
+
+static const char *__doc_mitsuba_PathEvent =
+R"doc(One segment of a light path and the event that ends it.
+
+A segment is a whole free flight, from the previous event (or the
+path's start) to the next one, in world coordinates: periodic box
+crossings don't split it. It ends with at most one event: a medium
+interaction (``mei`` valid), a surface interaction (``si`` valid and
+``si.t < mei.t``), or none (escape, or path killed at a box crossing).
+``si``.t and ``mei``.t are measured from the flight's last box
+crossing.)doc";
+
+static const char *__doc_mitsuba_PathEvent_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_PathEvent = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_PathEvent_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_PathEvent_3 = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_depth = R"doc(Number of (non-null) scattering events before this segment.)doc";
+
+static const char *__doc_mitsuba_PathEvent_fields = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_fields_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_labels = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_mei = R"doc(Medium interaction ending the segment. Not necessarily valid.)doc";
+
+static const char *__doc_mitsuba_PathEvent_name = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_operator_assign = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_operator_assign_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_PathEvent_segment = R"doc(Free flight in world coordinates, ``maxt`` is its length.)doc";
+
+static const char *__doc_mitsuba_PathEvent_si = R"doc(Surface interaction ending the segment. Not necessarily valid.)doc";
+
+static const char *__doc_mitsuba_PathEvent_throughput_in = R"doc(Throughput carried along the segment and arriving at the event.)doc";
+
+static const char *__doc_mitsuba_PathEvent_throughput_out =
+R"doc(Throughput leaving the event, equal to ``throughput_in`` when there is
+no event.)doc";
 
 static const char *__doc_mitsuba_PathMatcher =
 R"doc(Deterministic finite automaton over PathSymbol.
@@ -9138,6 +9289,10 @@ static const char *__doc_mitsuba_SceneIR_top_blases = R"doc(Indices in blases th
 
 static const char *__doc_mitsuba_Scene_Scene = R"doc(Instantiate a scene from a Properties object)doc";
 
+static const char *__doc_mitsuba_Scene_accumulators = R"doc(Return the list of accumulators)doc";
+
+static const char *__doc_mitsuba_Scene_accumulators_2 = R"doc(Return the list of accumulators (const version))doc";
+
 static const char *__doc_mitsuba_Scene_bbox = R"doc(Return a bounding box surrounding the scene)doc";
 
 static const char *__doc_mitsuba_Scene_class_name = R"doc()doc";
@@ -9199,6 +9354,8 @@ Returns:
     The corresponding boundary sample space point)doc";
 
 static const char *__doc_mitsuba_Scene_m_accel = R"doc(Backend-specific acceleration data structure state)doc";
+
+static const char *__doc_mitsuba_Scene_m_accumulators = R"doc()doc";
 
 static const char *__doc_mitsuba_Scene_m_bbox = R"doc()doc";
 
@@ -12575,6 +12732,46 @@ static const char *__doc_mitsuba_Volume_variant_name = R"doc()doc";
 
 static const char *__doc_mitsuba_Volume_voxel_size = R"doc(If applicable, returns the dimensions of one grid cell in world space.)doc";
 
+static const char *__doc_mitsuba_VoxelGrid =
+R"doc(Regular voxel grid over a bounding box, shared by the accumulators.
+
+Reads ``bbox_min``, ``bbox_max`` (both or neither) and ``res_x``,
+``res_y``, ``res_z`` (default 1). Without a bbox, init falls back to
+the scene's.
+
+Optional periodic box ``pbox_min``, ``pbox_max`` (both or neither):
+points are folded laterally into it, at every height (init sets its z
+to the grid's). The grid must lie inside it laterally; the scene's
+bbox is clipped to it.)doc";
+
+static const char *__doc_mitsuba_VoxelGrid_VoxelGrid = R"doc()doc";
+
+static const char *__doc_mitsuba_VoxelGrid_bbox = R"doc()doc";
+
+static const char *__doc_mitsuba_VoxelGrid_cell = R"doc(Lateral cell of the periodic box containing ``p``.)doc";
+
+static const char *__doc_mitsuba_VoxelGrid_flat_index =
+R"doc(Row-major [x, y, z] index of the voxel containing ``p`` (folded into
+the periodic box), and whether it is inside the grid.)doc";
+
+static const char *__doc_mitsuba_VoxelGrid_fold = R"doc(Fold ``p`` laterally into the periodic box (identity if none).)doc";
+
+static const char *__doc_mitsuba_VoxelGrid_init =
+R"doc(Fall back to the scene bbox (± epsilon, clipped laterally to the
+periodic box) if none was given.)doc";
+
+static const char *__doc_mitsuba_VoxelGrid_pbox = R"doc()doc";
+
+static const char *__doc_mitsuba_VoxelGrid_period = R"doc()doc";
+
+static const char *__doc_mitsuba_VoxelGrid_read_box = R"doc()doc";
+
+static const char *__doc_mitsuba_VoxelGrid_res = R"doc()doc";
+
+static const char *__doc_mitsuba_VoxelGrid_voxel = R"doc(Voxel containing ``p``.)doc";
+
+static const char *__doc_mitsuba_VoxelGrid_voxel_size = R"doc()doc";
+
 static const char *__doc_mitsuba_ZStream =
 R"doc(Transparent compression/decompression stream based on ``zlib``.
 
@@ -13278,6 +13475,8 @@ static const char *__doc_mitsuba_has_flag_8 = R"doc()doc";
 
 static const char *__doc_mitsuba_has_flag_9 = R"doc()doc";
 
+static const char *__doc_mitsuba_has_flag_10 = R"doc()doc";
+
 static const char *__doc_mitsuba_hash = R"doc()doc";
 
 static const char *__doc_mitsuba_hash_2 = R"doc()doc";
@@ -13762,6 +13961,8 @@ static const char *__doc_mitsuba_operator_add_9 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_add_10 = R"doc()doc";
 
+static const char *__doc_mitsuba_operator_add_11 = R"doc()doc";
+
 static const char *__doc_mitsuba_operator_band = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_band_2 = R"doc()doc";
@@ -13798,6 +13999,10 @@ static const char *__doc_mitsuba_operator_band_17 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_band_18 = R"doc()doc";
 
+static const char *__doc_mitsuba_operator_band_19 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_band_20 = R"doc()doc";
+
 static const char *__doc_mitsuba_operator_bnot = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bnot_2 = R"doc()doc";
@@ -13815,6 +14020,8 @@ static const char *__doc_mitsuba_operator_bnot_7 = R"doc()doc";
 static const char *__doc_mitsuba_operator_bnot_8 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bnot_9 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_bnot_10 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bor = R"doc()doc";
 
@@ -13851,6 +14058,10 @@ static const char *__doc_mitsuba_operator_bor_16 = R"doc()doc";
 static const char *__doc_mitsuba_operator_bor_17 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bor_18 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_bor_19 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_bor_20 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_lshift = R"doc(Print a string representation of the bounding box)doc";
 

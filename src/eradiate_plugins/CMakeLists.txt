@@ -1,6 +1,7 @@
 message(STATUS "Building Eradiate plugins")
 
 # Plugins
+add_subdirectory(accumulators)
 add_subdirectory(bsdfs)
 add_subdirectory(emitters)
 add_subdirectory(extrema)

@@ -39,7 +39,9 @@ class MI_EXPORT_LIB Scene final : public JitObject<Scene<Float, Spectrum>> {
 public:
     MI_IMPORT_TYPES(BSDF, Emitter, EmitterPtr, SensorPtr, Film, Sampler, Shape,
                     ShapePtr, ShapeGroup, Sensor, Integrator, Medium, MediumPtr,
-                    Mesh)
+// #ERADIATE_CHANGE_BEGIN: Accumulator
+                    Mesh, Accumulator)
+// #ERADIATE_CHANGE_END
 
     /// Instantiate a scene from a \ref Properties object
     Scene(const Properties &props);
@@ -731,6 +733,11 @@ public:
                   tag, m_tag_names.size() - 1);
         return m_tag_names[tag];
     }
+
+    /// Return the list of accumulators
+    std::vector<ref<Accumulator>> &accumulators() { return m_accumulators; }
+    /// Return the list of accumulators (const version)
+    const std::vector<ref<Accumulator>> &accumulators() const { return m_accumulators; }
 // #ERADIATE_CHANGE_END
 
     /// Return the list of shapes that can have their silhouette sampled
@@ -826,6 +833,8 @@ protected:
 
 // #ERADIATE_CHANGE_BEGIN: LPE && Accumulators
     std::vector<std::string> m_tag_names;
+
+    std::vector<ref<Accumulator>> m_accumulators;
 // #ERADIATE_CHANGE_END
 
     // The Accel class needs to access the scene's protected members.
@@ -835,7 +844,10 @@ protected:
                            m_shapes_dr, m_shapegroups, m_sensors, m_sensors_dr,
                            m_children, m_integrator, m_environment,
                            m_emitter_pmf, m_emitter_distr, m_silhouette_shapes,
-                           m_silhouette_shapes_dr, m_silhouette_distr)
+// #ERADIATE_CHANGE_BEGIN: Accumulator
+                           m_silhouette_shapes_dr, m_silhouette_distr,
+                           m_accumulators)
+// #ERADIATE_CHANGE_END
 };
 
 // See interaction.h
