@@ -148,6 +148,11 @@ MI_VARIANT SamplingIntegrator<Float, Spectrum>::SamplingIntegrator(const Propert
 
 MI_VARIANT SamplingIntegrator<Float, Spectrum>::~SamplingIntegrator() { }
 
+// #ERADIATE_CHANGE_BEGIN: LPE
+MI_VARIANT void
+SamplingIntegrator<Float, Spectrum>::set_scene(const Scene * /*scene*/) { }
+// #ERADIATE_CHANGE_END
+
 MI_VARIANT typename SamplingIntegrator<Float, Spectrum>::TensorXf
 SamplingIntegrator<Float, Spectrum>::render(Scene *scene,
                                             Sensor *sensor,
@@ -157,6 +162,10 @@ SamplingIntegrator<Float, Spectrum>::render(Scene *scene,
                                             bool evaluate) {
     ScopedPhase sp(ProfilerPhase::Render);
     m_stop = false;
+
+    // #ERADIATE_CHANGE_BEGIN: LPE
+    set_scene(scene);
+    // #ERADIATE_CHANGE_END
 
     // Render on a larger film if the 'high quality edges' feature is enabled
     Film *film = sensor->film();
