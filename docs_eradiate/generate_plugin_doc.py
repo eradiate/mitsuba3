@@ -29,6 +29,8 @@ BSDF_ORDERING = [
 
 EMITTER_ORDERING = [
     "astroobject",
+    "directionaltarget",
+    "isotropictarget",
 ]
 
 EXTREMUM_ORDERING = [
@@ -40,6 +42,7 @@ EXTREMUM_ORDERING = [
 
 INTEGRATOR_ORDERING = [
     "eovolpath",
+    "paccumulator",
 ]
 
 MEDIA_ORDERING = [
@@ -60,6 +63,7 @@ SENSOR_ORDERING = [
     "mpdistant",
     "mradiancemeter",
     "distantflux",
+    "nullsensor",
 ]
 
 SHAPE_ORDERING = [
