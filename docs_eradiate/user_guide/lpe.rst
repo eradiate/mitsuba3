@@ -202,7 +202,11 @@ depth being the number of ``S`` and ``V`` events before the event or segment.
 AOVs
 ^^^^
 
-LPE-filtered AOVs are not supported yet.
+The :ref:`eovolpath <integrator-eovolpath>` integrator outputs LPE-filtered AOVs,
+declared by its ``lpe`` parameter as ``"name: pattern; name: pattern"`` (at most
+32 patterns). Each AOV receives the contributions of the paths its pattern
+matches. Paths start at the camera, so patterns must start with ``C``:
+``"direct: CL; leaf: C<S,leaf>.*L"``.
 
 Example
 -------
