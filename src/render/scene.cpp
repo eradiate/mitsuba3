@@ -5,7 +5,8 @@
 #include <mitsuba/render/mesh.h>
 #include <mitsuba/render/scene.h>
 #include <mitsuba/render/integrator.h>
-// #ERADIATE_CHANGE_BEGIN: DDIS
+// #ERADIATE_CHANGE_BEGIN: DDIS && LPE && Accumulator
+#include "eradiate/scene_tags.inl"
 #include <set>
 // #ERADIATE_CHANGE_END
 
@@ -98,11 +99,13 @@ MI_VARIANT Scene<Float, Spectrum>::Scene(const Properties &props)
         if (sensor->medium())
                 media.insert(sensor->medium());
     }
-// #ERADIATE_CHANGE_END
 
-// #ERADIATE_CHANGE_BEGIN: DDIS
     for (ref<Medium> medium: media)
         medium->create_ddis_phase_function();
+// #ERADIATE_CHANGE_END
+
+// #ERADIATE_CHANGE_BEGIN: LPE && Accumulators
+    m_tag_names = resolve_scene_tags(this, props.get<std::string_view>("tags", ""));
 // #ERADIATE_CHANGE_END
 
     // Mark backend-specific properties as queried

@@ -1157,6 +1157,8 @@ static const char *__doc_mitsuba_BSDF_m_components = R"doc(Flags for each compon
 
 static const char *__doc_mitsuba_BSDF_m_flags = R"doc(Combined flags for all components of this BSDF.)doc";
 
+static const char *__doc_mitsuba_BSDF_m_tag = R"doc(Scene tag, 0 if untagged)doc";
+
 static const char *__doc_mitsuba_BSDF_needs_differentials = R"doc(Does the implementation require access to texture-space differentials?)doc";
 
 static const char *__doc_mitsuba_BSDF_pdf =
@@ -1230,6 +1232,8 @@ value: The BSDF value divided by the probability (multiplied by the
 cosine foreshortening factor when a non-delta component is sampled). A
 zero spectrum indicates that sampling failed.)doc";
 
+static const char *__doc_mitsuba_BSDF_set_tag = R"doc(Set the tag of this BSDF.)doc";
+
 static const char *__doc_mitsuba_BSDF_sh_frame =
 R"doc(Returns the shading frame accounting for any pertubations that may
 performed by the BSDF during evaluation.
@@ -1240,6 +1244,12 @@ Parameter ``si``:
 Returns:
     The perturbed shading frame. By default simply returns the surface
     interaction shading frame.)doc";
+
+static const char *__doc_mitsuba_BSDF_tag =
+R"doc(BSDF tag, 0 if untagged.
+
+Index into the scene's tag names (see ``Scene::tag_name``), set by the
+scene from its ``tags`` property.)doc";
 
 static const char *__doc_mitsuba_BSDF_to_string = R"doc(Return a human-readable representation of the BSDF)doc";
 
@@ -5359,6 +5369,21 @@ static const char *__doc_mitsuba_JitObject_m_id = R"doc(Stores the identifier of
 
 static const char *__doc_mitsuba_JitObject_set_id = R"doc(Set the identifier of this instance)doc";
 
+static const char *__doc_mitsuba_LPETables = R"doc(Plain DFA tables over PathSymbol, uploaded by PathMatcher.)doc";
+
+static const char *__doc_mitsuba_LPETables_accept_mask = R"doc(Accept bitmask per state, bit ``i`` for pattern ``i``.)doc";
+
+static const char *__doc_mitsuba_LPETables_n_symbols = R"doc(Number of symbols, base PathSymbols + tagged events.)doc";
+
+static const char *__doc_mitsuba_LPETables_next_state = R"doc(Transitions, indexed by [state * n_symbols + symbol].)doc";
+
+static const char *__doc_mitsuba_LPETables_start_state = R"doc(State before any symbol is read.)doc";
+
+static const char *__doc_mitsuba_LPETables_tagged_events =
+R"doc(Symbol of each tagged event named in some pattern. (base symbol, tag
+name) e.g. (PathSymbol::S, "leaf"). Numbered from PathSymbol::FirstTag
+in order of first appearance.)doc";
+
 static const char *__doc_mitsuba_LocationRecord = R"doc()doc";
 
 static const char *__doc_mitsuba_LocationRecord_LocationRecord = R"doc()doc";
@@ -7134,6 +7159,99 @@ static const char *__doc_mitsuba_ParamFlags_NonDifferentiable = R"doc(Tracking g
 
 static const char *__doc_mitsuba_ParamFlags_ReadOnly = R"doc(This parameter is read-only)doc";
 
+static const char *__doc_mitsuba_PathMatcher =
+R"doc(Deterministic finite automaton over PathSymbol.
+
+One automaton matching a set of Light Path Expressions, compiled by
+the constructor (lpe_compile). Each lane carries its state, and
+updates it by pushing the event symbol and object tag. Each state has
+an associated accept mask, in which bit ``i`` is set when pattern
+``i`` is matched.
+
+The scene's tags are bound to symbols through bind, which must be
+called before pushing events.)doc";
+
+static const char *__doc_mitsuba_PathMatcher_PathMatcher = R"doc()doc";
+
+static const char *__doc_mitsuba_PathMatcher_PathMatcher_2 =
+R"doc(Compile LPE ``patterns`` into one automaton.
+
+Parameter ``patterns``:
+    Light Path Expressions, read from the camera to the light. Order
+    of the patterns correspond to the accept mask bits.
+
+Parameter ``reverse``:
+    Events are pushed from the emitter (light tracing).)doc";
+
+static const char *__doc_mitsuba_PathMatcher_accepts = R"doc(Accept bitmask of ``state``, bit ``i`` for pattern ``i``.)doc";
+
+static const char *__doc_mitsuba_PathMatcher_bind =
+R"doc(Map a scene's tags to the automaton's symbols.
+
+Parameter ``tag_names``:
+    Scene tag names indexed by tag, \c "" for 0 (untagged), as
+    Scene::tag_names.
+
+Builds a mapping table from any of the possible events (with <symbol,
+tag> counting as an event), to the symbols in the DFA table. Throws if
+a pattern names a tag not in ``tag_names``.
+
+\note Must be called before using the DFA.)doc";
+
+static const char *__doc_mitsuba_PathMatcher_load = R"doc()doc";
+
+static const char *__doc_mitsuba_PathMatcher_m_accept = R"doc()doc";
+
+static const char *__doc_mitsuba_PathMatcher_m_n_symbols = R"doc()doc";
+
+static const char *__doc_mitsuba_PathMatcher_m_n_tags = R"doc(Number of scene tags, 0 (untagged) included.)doc";
+
+static const char *__doc_mitsuba_PathMatcher_m_next = R"doc(Transitions table indexed by [state * m_n_symbols + symbol].)doc";
+
+static const char *__doc_mitsuba_PathMatcher_m_start = R"doc()doc";
+
+static const char *__doc_mitsuba_PathMatcher_m_symbols = R"doc(Symbol of each event indexed by [base * m_n_tags + scene tag].)doc";
+
+static const char *__doc_mitsuba_PathMatcher_m_tagged_events = R"doc(Tagged event symbols, mapped to scene tags by bind.)doc";
+
+static const char *__doc_mitsuba_PathMatcher_pass = R"doc(Pattern ``i``'s bit of ``accept_mask``.)doc";
+
+static const char *__doc_mitsuba_PathMatcher_push =
+R"doc(Push an event and advance the automaton.
+
+Parameter ``state``:
+    Current automaton state.
+
+Parameter ``sym``:
+    Base symbol of the pushed event (PathSymbol).
+
+Parameter ``tag``:
+    Object's scene tag (0 if untagged).
+
+Parameter ``active``:
+    Active flag.
+
+Returns:
+    The next state (``state`` if active is false).)doc";
+
+static const char *__doc_mitsuba_PathMatcher_start = R"doc(State before any symbol is read.)doc";
+
+static const char *__doc_mitsuba_PathSymbol =
+R"doc(Symbols of a light path, read from the emitter.
+
+Represent the symbol of the various events. Null BSDF events and
+periodic boundary crossings push nothing.)doc";
+
+static const char *__doc_mitsuba_PathSymbol_C = R"doc(Camera sensor)doc";
+
+static const char *__doc_mitsuba_PathSymbol_FirstTag = R"doc(First tagged event symbol (LPETables::tagged_events))doc";
+
+static const char *__doc_mitsuba_PathSymbol_L = R"doc(Emitter (Light))doc";
+
+static const char *__doc_mitsuba_PathSymbol_S = R"doc(Non-null Surface Event)doc";
+
+static const char *__doc_mitsuba_PathSymbol_V = R"doc(Medium Event (Volume))doc";
+
 static const char *__doc_mitsuba_PhaseFunction = R"doc()doc";
 
 static const char *__doc_mitsuba_PhaseFunction_2 =
@@ -7294,6 +7412,8 @@ static const char *__doc_mitsuba_PhaseFunction_m_node_count =
 R"doc(Number of nodes to regularly discretize the cos theta dimension in
 accumulate_envelope)doc";
 
+static const char *__doc_mitsuba_PhaseFunction_m_tag = R"doc(Scene tag, 0 if untagged)doc";
+
 static const char *__doc_mitsuba_PhaseFunction_max_projected_area = R"doc(Return the maximum projected area of the microflake distribution)doc";
 
 static const char *__doc_mitsuba_PhaseFunction_projected_area =
@@ -7337,6 +7457,14 @@ Returns:
     A sampled direction wo and its corresponding weight and PDF)doc";
 
 static const char *__doc_mitsuba_PhaseFunction_set_flags = R"doc(Set type of phase function)doc";
+
+static const char *__doc_mitsuba_PhaseFunction_set_tag = R"doc(Set the tag of this phase function.)doc";
+
+static const char *__doc_mitsuba_PhaseFunction_tag =
+R"doc(Phase function tag, 0 if untagged.
+
+Index into the scene's tag names (see ``Scene::tag_name``), set by the
+scene from its ``tags`` property.)doc";
 
 static const char *__doc_mitsuba_PhaseFunction_to_string = R"doc(Return a human-readable representation of the phase function)doc";
 
@@ -9110,6 +9238,8 @@ static const char *__doc_mitsuba_Scene_m_silhouette_shapes = R"doc()doc";
 
 static const char *__doc_mitsuba_Scene_m_silhouette_shapes_dr = R"doc()doc";
 
+static const char *__doc_mitsuba_Scene_m_tag_names = R"doc()doc";
+
 static const char *__doc_mitsuba_Scene_m_thread_reordering = R"doc()doc";
 
 static const char *__doc_mitsuba_Scene_parameters_changed = R"doc(Update internal state following a parameter update)doc";
@@ -9660,6 +9790,16 @@ static const char *__doc_mitsuba_Scene_silhouette_shapes = R"doc(Return the list
 static const char *__doc_mitsuba_Scene_static_accel_initialization = R"doc(Static initialization of ray-intersection acceleration data structure)doc";
 
 static const char *__doc_mitsuba_Scene_static_accel_shutdown = R"doc(Static shutdown of ray-intersection acceleration data structure)doc";
+
+static const char *__doc_mitsuba_Scene_tag_name =
+R"doc(Name of an object's scene tag, given a tag index. 0 means untagged
+(empty).)doc";
+
+static const char *__doc_mitsuba_Scene_tag_names =
+R"doc(Names of object tags declared by the scene's tags property.
+
+Indexed by tag (the value of ``tag``() on a BSDF, shape or phase
+function): entry 0 is the empty name of untagged objects.)doc";
 
 static const char *__doc_mitsuba_Scene_to_string = R"doc(Return a human-readable string representation of the scene contents.)doc";
 
@@ -10365,6 +10505,8 @@ static const char *__doc_mitsuba_Shape_m_shape_type = R"doc()doc";
 
 static const char *__doc_mitsuba_Shape_m_silhouette_sampling_weight = R"doc(Sampling weight (proportional to scene))doc";
 
+static const char *__doc_mitsuba_Shape_m_tag = R"doc(Scene tag, 0 if untagged)doc";
+
 static const char *__doc_mitsuba_Shape_m_texture_attributes = R"doc()doc";
 
 static const char *__doc_mitsuba_Shape_m_to_world = R"doc()doc";
@@ -10643,6 +10785,8 @@ static const char *__doc_mitsuba_Shape_sensor_2 = R"doc(Return the area sensor a
 
 static const char *__doc_mitsuba_Shape_set_bsdf = R"doc(Set the shape's BSDF)doc";
 
+static const char *__doc_mitsuba_Shape_set_tag = R"doc(Set the tag of this shape.)doc";
+
 static const char *__doc_mitsuba_Shape_shape_type = R"doc(Returns the shape type ShapeType of this shape)doc";
 
 static const char *__doc_mitsuba_Shape_silhouette_discontinuity_types = R"doc(//! @{ \name Silhouette sampling routines and other utilities)doc";
@@ -10656,6 +10800,12 @@ The function assumes that the object is not undergoing some kind of
 time-dependent scaling.
 
 The default implementation throws an exception.)doc";
+
+static const char *__doc_mitsuba_Shape_tag =
+R"doc(Shape tag, 0 if untagged.
+
+Index into the scene's tag names (see ``Scene::tag_name``), set by the
+scene from its ``tags`` property.)doc";
 
 static const char *__doc_mitsuba_Shape_texture_attribute = R"doc(Return the texture attribute associated with ``name``.)doc";
 
@@ -13126,6 +13276,8 @@ static const char *__doc_mitsuba_has_flag_7 = R"doc()doc";
 
 static const char *__doc_mitsuba_has_flag_8 = R"doc()doc";
 
+static const char *__doc_mitsuba_has_flag_9 = R"doc()doc";
+
 static const char *__doc_mitsuba_hash = R"doc()doc";
 
 static const char *__doc_mitsuba_hash_2 = R"doc()doc";
@@ -13210,6 +13362,46 @@ static const char *__doc_mitsuba_lookup_ior = R"doc()doc";
 static const char *__doc_mitsuba_lookup_ior_2 = R"doc()doc";
 
 static const char *__doc_mitsuba_lookup_ior_3 = R"doc()doc";
+
+static const char *__doc_mitsuba_lpe_check =
+R"doc(Throw if ``pattern`` is not a valid light path expression.
+
+Only checks the syntax. The number of states depends on the direction
+and on the patterns it is compiled with, it is checked by lpe_compile.)doc";
+
+static const char *__doc_mitsuba_lpe_compile =
+R"doc(Compile light path expressions into one minimal shared DFA.
+
+Patterns read from the camera to the light (``C ... L``). Syntax
+supports:
+
+- PathSymbol (e.g. "S"): an event, any tag,
+
+- ``<S,tag>``: an event tagged ``tag``,
+
+- ``<S,^tag>``: an event with any tag except ``tag``,
+
+- ``.``: any event,
+
+- ``[ab...]``: one event matching any of the listed events,
+
+- ``[^ab...]``: one event, of any type, matching none of them,
+
+- concatenation, alternation ``|``, grouping ``()``,
+
+- repetition ``* + ?``, counting ``{m} {m,} {m,n}``.
+
+Each event is one symbol. A pair of base symbol and tag is treated as
+a separate symbol (listed in LPETables::tagged_events). Tag names are
+not checked against the scene at compilation, only in
+PathMatcher::bind.
+
+Parameter ``patterns``:
+    At most 32 patterns, bit ``i`` of the accept mask is pattern
+    ``i``.
+
+Parameter ``reverse``:
+    Match the reversed paths (``L ... C``).)doc";
 
 static const char *__doc_mitsuba_luminance = R"doc()doc";
 
@@ -13568,6 +13760,8 @@ static const char *__doc_mitsuba_operator_add_8 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_add_9 = R"doc()doc";
 
+static const char *__doc_mitsuba_operator_add_10 = R"doc()doc";
+
 static const char *__doc_mitsuba_operator_band = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_band_2 = R"doc()doc";
@@ -13600,6 +13794,10 @@ static const char *__doc_mitsuba_operator_band_15 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_band_16 = R"doc()doc";
 
+static const char *__doc_mitsuba_operator_band_17 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_band_18 = R"doc()doc";
+
 static const char *__doc_mitsuba_operator_bnot = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bnot_2 = R"doc()doc";
@@ -13615,6 +13813,8 @@ static const char *__doc_mitsuba_operator_bnot_6 = R"doc()doc";
 static const char *__doc_mitsuba_operator_bnot_7 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bnot_8 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_bnot_9 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bor = R"doc()doc";
 
@@ -13647,6 +13847,10 @@ static const char *__doc_mitsuba_operator_bor_14 = R"doc()doc";
 static const char *__doc_mitsuba_operator_bor_15 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bor_16 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_bor_17 = R"doc()doc";
+
+static const char *__doc_mitsuba_operator_bor_18 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_lshift = R"doc(Print a string representation of the bounding box)doc";
 

@@ -581,7 +581,7 @@ public:
                                               Mask active = true) const;
 
     /**
-     * \brief Returns the shading frame accounting for any pertubations that may 
+     * \brief Returns the shading frame accounting for any pertubations that may
      * performed by the BSDF during evaluation.
      *
      * \param si
@@ -594,6 +594,19 @@ public:
     virtual Frame3f sh_frame(const SurfaceInteraction3f &si, Mask /*active*/) const {
         return si.sh_frame;
     }
+
+// #ERADIATE_CHANGE_BEGIN: LPE
+    /**
+     * \brief BSDF tag, 0 if untagged.
+     *
+     * Index into the scene's tag names (see <tt>Scene::tag_name</tt>), set by
+     * the scene from its \c tags property.
+     */
+    uint32_t tag(Mask /*active*/ = true) const { return m_tag; }
+
+    /// Set the tag of this BSDF.
+    void set_tag(uint32_t tag) { m_tag = tag; }
+// #ERADIATE_CHANGE_END
 
     /// Return a human-readable representation of the BSDF
     std::string to_string() const override = 0;
@@ -612,6 +625,11 @@ protected:
 
     /// Flags for each component of this BSDF.
     std::vector<uint32_t> m_components;
+
+// #ERADIATE_CHANGE_BEGIN: LPE
+    /// Scene tag, 0 if untagged
+    uint32_t m_tag = 0;
+// #ERADIATE_CHANGE_END
 
     MI_TRAVERSE_CB(Object)
 };
@@ -673,6 +691,9 @@ DRJIT_CALL_TEMPLATE_BEGIN(mitsuba::BSDF)
     DRJIT_CALL_METHOD(eval_attribute_3)
     DRJIT_CALL_METHOD(sh_frame)
     DRJIT_CALL_GETTER(flags)
+// #ERADIATE_CHANGE_BEGIN: LPE
+    DRJIT_CALL_GETTER(tag)
+// #ERADIATE_CHANGE_END
     auto needs_differentials() const { return has_flag(flags(), mitsuba::BSDFFlags::NeedsDifferentials); }
 DRJIT_CALL_END()
 
